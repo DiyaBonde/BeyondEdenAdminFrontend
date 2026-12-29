@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeyondEden Admin</title>
+<style>body{font-family:system-ui;max-width:640px;margin:auto;padding:16px}input,button{padding:8px;margin:4px 0}article{border:1px solid #ccc;padding:8px;margin:8px 0}</style>
+<h1>BeyondEden Admin</h1>
+<div id="login">
+  <input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Password">
+  <button id="send">Send code</button><br>
+  <input id="otp" placeholder="6-digit code"><button id="verify">Verify</button>
+</div>
+<p id="msg"></p><div id="list"></div>
+<script src="config.js"></script>
+<script>
+  let token;
+  const $ = (id) => document.getElementById(id);
+  // One helper for every API call
+  async function api(path, method = "GET", body) {
+    const res = await fetch(API + "/api/admin" + path, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: body && JSON.stringify(body),
+    });
+    const data = await res.json();
+    $("msg").textContent = data.msg || "";
+    if (!res.ok) throw new Error(data.msg);
+    return data;
+  }
+  $("send").onclick = () => api("/login", "POST", { email: $("email").value, password: $("password").value });
+  $("verify").onclick = async () => {
+    token = (await api("/login/verify", "POST", { email: $("email").value, otp: $("otp").value })).token;
+    $("login").hidden = true;
+    load();
+  };
+  // textContent keeps seller-written text from running as code
+  function card(title, details, decide) {
+    const el = document.createElement("article");
+    const text = document.createElement("pre");
+    text.style.whiteSpace = "pre-wrap";
+    text.textContent = title + "\n" + details;
+    el.append(text);
+    for (const approve of [true, false]) {
+      const b = document.createElement("button");
+      b.textContent = approve ? "Approve" : "Reject";
+      b.onclick = async () => { await decide(approve); load(); };
+      el.append(b);
+    }
+    $("list").append(el);
+  }
+  async function load() {
+    const { sellers, products } = await api("/pending");
+    $("list").textContent = sellers.length + products.length ? "" : "Nothing to review";
+    sellers.forEach((s) => card("Seller: " + s.businessName, s.fullName + " " + s.email,
+      (approve) => api("/sellers/" + s._id, "PUT", { approve })));
+    products.forEach((p) => card("Product: " + p.name,
+      p.description + "\nCertificates:\n" + p.certificates.flatMap((c) => c.files.map((f) => c.certificateName + ": " + f.url)).join("\n"),
+      (approve) => api("/products/" + p._id, "PUT", { approve, reason: prompt("Reason for this decision") })));
+  }
+</script>
