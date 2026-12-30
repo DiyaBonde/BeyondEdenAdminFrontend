@@ -1,58 +1,131 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BeyondEden Admin</title>
-<style>body{font-family:system-ui;max-width:640px;margin:auto;padding:16px}input,button{padding:8px;margin:4px 0}article{border:1px solid #ccc;padding:8px;margin:8px 0}</style>
+<style>body{font-family:system-ui;max-width:760px;margin:auto;padding:16px}input,button{padding:8px;margin:4px 0}article{border:1px solid #ccc;padding:8px;margin:8px 0}</style>
 <h1>BeyondEden Admin</h1>
 <div id="login">
   <input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Password">
   <button id="send">Send code</button><br>
   <input id="otp" placeholder="6-digit code"><button id="verify">Verify</button>
 </div>
-<p id="msg"></p><div id="list"></div>
+<p id="msg"></p><nav id="tabs" hidden></nav>
+<div id="list"></div>
 <script src="config.js"></script>
 <script>
   let token;
   const $ = (id) => document.getElementById(id);
-  // One helper for every API call
+
+  // One helper for every API call; shows errors on screen
   async function api(path, method = "GET", body) {
-    const res = await fetch(API + "/api/admin" + path, {
-      method,
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: body && JSON.stringify(body),
-    });
-    const data = await res.json();
-    $("msg").textContent = data.msg || "";
-    if (!res.ok) throw new Error(data.msg);
-    return data;
+    try {
+      const res = await fetch(API + "/api/admin" + path, {
+        method,
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: body && JSON.stringify(body),
+      });
+      const data = await res.json();
+      $("msg").textContent = data.msg || "";
+      if (res.status === 401 && token) location.reload(); // session expired
+      if (!res.ok) throw new Error(data.msg);
+      return data;
+    } catch (err) {
+      $("msg").textContent = err.message || "Cannot reach the server";
+      throw err;
+    }
   }
-  $("send").onclick = () => api("/login", "POST", { email: $("email").value, password: $("password").value });
-  $("verify").onclick = async () => {
-    token = (await api("/login/verify", "POST", { email: $("email").value, otp: $("otp").value })).token;
-    $("login").hidden = true;
-    load();
-  };
-  // textContent keeps seller-written text from running as code
-  function card(title, details, decide) {
+
+  // textContent keeps user-written text from running as code
+  function card(text, actions = [], links = []) {
     const el = document.createElement("article");
-    const text = document.createElement("pre");
-    text.style.whiteSpace = "pre-wrap";
-    text.textContent = title + "\n" + details;
-    el.append(text);
-    for (const approve of [true, false]) {
+    const body = document.createElement("pre");
+    body.style.whiteSpace = "pre-wrap";
+    body.textContent = text;
+    el.append(body);
+    for (const url of links.filter((u) => u.startsWith("https://"))) {
+      const a = document.createElement("a");
+      Object.assign(a, { href: url, target: "_blank", rel: "noopener", textContent: "Open certificate " });
+      el.append(a);
+    }
+    for (const [label, run] of actions) {
       const b = document.createElement("button");
-      b.textContent = approve ? "Approve" : "Reject";
-      b.onclick = async () => { await decide(approve); load(); };
+      b.textContent = label;
+      b.onclick = run;
       el.append(b);
     }
     $("list").append(el);
   }
-  async function load() {
-    const { sellers, products } = await api("/pending");
-    $("list").textContent = sellers.length + products.length ? "" : "Nothing to review";
-    sellers.forEach((s) => card("Seller: " + s.businessName, s.fullName + " " + s.email,
-      (approve) => api("/sellers/" + s._id, "PUT", { approve })));
-    products.forEach((p) => card("Product: " + p.name,
-      p.description + "\nCertificates:\n" + p.certificates.flatMap((c) => c.files.map((f) => c.certificateName + ": " + f.url)).join("\n"),
-      (approve) => api("/products/" + p._id, "PUT", { approve, reason: prompt("Reason for this decision") })));
+
+  // Ask for a reason, save the decision, refresh the tab
+  const decide = (path, extra) => async () => {
+    const reason = prompt("Reason for this decision");
+    if (!reason) return;
+    await api(path, "PUT", { ...extra, reason });
+    show(current);
+  };
+  const sellerCard = (s) =>
+    card(`${s.businessName} (${s.fullName})\n${s.email}\nStatus: ${s.status}, warnings: ${s.violations || 0}`,
+      ["approve", "reject", "warn", "suspend"].map((a) => [a, decide("/sellers/" + s._id, { action: a })]));
+
+  const views = {
+    Overview: async () => {
+      const o = await api("/overview");
+      card(Object.entries(o).map(([k, v]) => k + ": " + v).join("\n"));
+    },
+    Review: async () => {
+      const { sellers, products } = await api("/pending");
+      sellers.forEach(sellerCard);
+      products.forEach((p) => {
+        const urls = (p.certificates || []).flatMap((c) => c.files.map((f) => f.url));
+        card(`${p.name} [${p.category}]\n${p.description}\nScreening: ${p.flags.join("; ") || "no flags"}`, [
+          ["Approve", async () => {
+            const checked = !urls.length || confirm("Have you opened and verified the certificates?");
+            if (checked) await decide("/products/" + p._id, { approve: true, certificatesChecked: true })();
+          }],
+          ["Reject", decide("/products/" + p._id, { approve: false })],
+        ], urls);
+      });
+    },
+    Sellers: async () => (await api("/sellers")).forEach(sellerCard),
+    Customers: async () => (await api("/customers")).forEach((c) =>
+      card(`${c.name}\n${c.email}\n${c.blocked ? "Blocked" : "Active"}`,
+        [[c.blocked ? "Unblock" : "Block", decide("/customers/" + c._id, { blocked: !c.blocked })]])),
+    Orders: async () => (await api("/orders")).forEach((o) =>
+      card(`Order ${o._id}\n${o.buyer?.name} from ${o.seller?.businessName}\nTotal ${o.total}, ${o.status}`)),
+    Categories: async () => {
+      card("Product categories", [["Add category", async () => {
+        const name = prompt("Category name");
+        if (name) { await api("/categories", "POST", { name }); show("Categories"); }
+      }]]);
+      (await api("/categories")).forEach((c) => card(c.name, [["Remove", async () => {
+        if (confirm("Remove " + c.name + "?")) { await api("/categories/" + c._id, "DELETE"); show("Categories"); }
+      }]]));
+    },
+    Complaints: async () => (await api("/complaints")).forEach((c) =>
+      card(`${c.subject} (${c.status})\n${c.buyer?.email}\n${c.message}\n${c.resolution || ""}`,
+        c.status === "open" ? [["Resolve", decide("/complaints/" + c._id)]] : [])),
+    History: async () => (await api("/audit")).forEach((a) =>
+      card(`${new Date(a.createdAt).toLocaleString()}: ${a.action}\n${a.reason}\nID ${a.targetId}`)),
+  };
+
+  let current = "Overview";
+  async function show(name) {
+    current = name;
+    $("list").textContent = "";
+    await views[name]();
+    if (!$("list").children.length) card("Nothing here yet");
   }
+  for (const name of Object.keys(views)) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => show(name);
+    $("tabs").append(b);
+  }
+
+  $("send").onclick = () => api("/login", "POST", { email: $("email").value, password: $("password").value });
+  $("verify").onclick = async () => {
+    token = (await api("/login/verify", "POST", { email: $("email").value, otp: $("otp").value })).token;
+    $("login").hidden = true;
+    $("tabs").hidden = false;
+    show(current);
+  };
 </script>
