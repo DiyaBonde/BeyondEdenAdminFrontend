@@ -76,7 +76,7 @@
       sellers.forEach(sellerCard);
       products.forEach((p) => {
         const urls = (p.certificates || []).flatMap((c) => c.files.map((f) => f.url));
-        card(`${p.name} [${p.category}]\n${p.description}\nScreening: ${p.flags.join("; ") || "no flags"}`, [
+        card(`${p.name} [${p.category}]\n${p.description}\nMaterials: ${p.materials || "-"}\nManufacturing: ${p.manufacturing || "-"}\nPackaging: ${p.packaging || "-"}\nScreening: ${p.flags.join("; ") || "no flags"}`, [
           ["Approve", async () => {
             const checked = !urls.length || confirm("Have you opened and verified the certificates?");
             if (checked) await decide("/products/" + p._id, { approve: true, certificatesChecked: true })();
