@@ -1,1 +1,1 @@
-const API = "http://localhost:5001"; // admin backend address
+const API = "https://beyondeden-admin-api.onrender.com"; // admin backend address
