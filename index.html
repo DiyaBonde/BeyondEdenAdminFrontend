@@ -1,7 +1,18 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BeyondEden Admin</title>
-<style>body{font-family:system-ui;max-width:760px;margin:auto;padding:16px}input,button{padding:8px;margin:4px 0}article{border:1px solid #ccc;padding:8px;margin:8px 0}</style>
+<style>
+  body { font-family: system-ui; max-width: 760px; margin: auto; padding: 16px; background: #eef4ee; color: #1d2a23; }
+  h1 { background: #14382b; color: #fff; padding: 20px; border-radius: 20px 4px; }
+  input, button { padding: 10px 14px; margin: 4px 2px; border-radius: 999px; border: 1px solid #c5d6c8; font: inherit; }
+  button { background: #2f7d4f; color: #fff; cursor: pointer; transition: transform .15s, background-color .2s; }
+  button:hover { background: #14382b; }
+  button:active { transform: scale(.96); }
+  article { background: #fff; border-radius: 20px 4px; padding: 14px; margin: 12px 0; animation: enter .4s ease both; }
+  pre { font-family: inherit; }
+  @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
 <h1>BeyondEden Admin</h1>
 <div id="login">
   <input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Password">
