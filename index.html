@@ -141,6 +141,11 @@
       card(`${p.name}\n${p.status}, price ${p.price}`, [["Delete", async () => {
         if (confirm("Delete " + p.name + "?")) { await api("/products/" + p._id, "DELETE"); show("Products"); }
       }]])),
+    Blogs: async () => (await api("/blogs")).forEach((p) =>
+      card(`${p.title}\n${p.authorName || ""} · ${p.category || ""}\n\n${p.content}`, [["Remove", async () => {
+        const reason = prompt("Why are you removing this article?");
+        if (reason) { await api("/blogs/" + p._id, "DELETE", { reason }); show("Blogs"); }
+      }]])),
     Customers: async () => (await api("/customers")).forEach((c) =>
       card(`${c.name}\n${c.email}\n${c.blocked ? "Blocked" : "Active"}`,
         [[c.blocked ? "Unblock" : "Block", decide("/customers/" + c._id, { blocked: !c.blocked })]])),
