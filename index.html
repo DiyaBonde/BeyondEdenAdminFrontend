@@ -2,7 +2,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BeyondEden Admin</title>
 <style>
-  body { font-family: system-ui; max-width: 760px; margin: auto; padding: 16px; background: #eef4ee; color: #1d2a23; }
+  body { font-family: system-ui; max-width: 1100px; margin: auto; padding: 16px; background: #eef4ee; color: #1d2a23; }
   h1 { background: #14382b; color: #fff; padding: 20px; border-radius: 20px 4px; }
   input, button { padding: 10px 14px; margin: 4px 2px; border-radius: 999px; border: 1px solid #c5d6c8; font: inherit; }
   button { background: #2f7d4f; color: #fff; cursor: pointer; transition: transform .15s, background-color .2s; }
@@ -12,6 +12,25 @@
   pre { font-family: inherit; }
   @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.dash { display: grid; gap: 20px; grid-template-columns: 220px 1fr; max-width: 1100px; margin: auto; padding: 24px 16px; }
+.side { display: flex; flex-direction: column; gap: 6px; align-self: start; background: #14382b; color: #fff; padding: 16px; border-radius: 20px 4px; }
+.side h1 { color: #fff; }
+.side .side-link { text-align: left; padding: 10px 14px; border-radius: 12px; color: #fff; background: transparent; border: 0; text-transform: capitalize; }
+.side .side-link:hover { background: rgba(255,255,255,.12); }
+.side .side-link.active { background: #b7e26a; color: #14382b; font-weight: 700; }
+.tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.tile { background: #fff; border-radius: 20px 4px; padding: 18px; border-bottom: 4px solid #2f7d4f; }
+.tile b { display: block; font-size: 2rem; color: #14382b; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .8rem; background: #e4ece5; color: #14382b; }
+.badge.approved, .badge.delivered { background: #d8f3b0; }
+.badge.pending, .badge.shipped { background: #ffeab3; }
+.badge.rejected, .badge.suspended { background: #ffd5cc; }
+@media (max-width: 720px) { .dash { grid-template-columns: 1fr; } .side { flex-direction: row; flex-wrap: wrap; } .side h1 { width: 100%; } }
+  .dash { padding: 0; }
+  [hidden] { display: none !important; }
+  #login { max-width: 360px; margin: 30px auto; background: #fff; padding: 24px; border-radius: 28px 6px; border-top: 8px solid #2f7d4f; }
+  #login input { width: 100%; box-sizing: border-box; }
 </style>
 <h1>BeyondEden Admin</h1>
 <div id="login">
@@ -19,8 +38,7 @@
   <button id="send">Send code</button><br>
   <input id="otp" placeholder="6-digit code"><button id="verify">Verify</button>
 </div>
-<p id="msg"></p><nav id="tabs" hidden></nav>
-<div id="list"></div>
+<p id="msg"></p><div class="dash" id="app" hidden><nav id="tabs" class="side"></nav><div id="list"></div></div>
 <script src="config.js"></script>
 <script>
   let token;
@@ -80,7 +98,17 @@
   const views = {
     Overview: async () => {
       const o = await api("/overview");
-      card(Object.entries(o).map(([k, v]) => k + ": " + v).join("\n"));
+      const grid = document.createElement("div");
+      grid.className = "tiles";
+      for (const [key, value] of Object.entries(o)) {
+        const tile = document.createElement("div");
+        tile.className = "tile";
+        const number = document.createElement("b");
+        number.textContent = value;
+        tile.append(number, key.replace(/([A-Z])/g, " $1").toLowerCase());
+        grid.append(tile);
+      }
+      $("list").append(grid);
     },
     Review: async () => {
       const { sellers, products } = await api("/pending");
@@ -121,6 +149,7 @@
   let current = "Overview";
   async function show(name) {
     current = name;
+    for (const b of $("tabs").children) b.classList.toggle("active", b.textContent === name);
     $("list").textContent = "";
     await views[name]();
     if (!$("list").children.length) card("Nothing here yet");
@@ -128,6 +157,7 @@
   for (const name of Object.keys(views)) {
     const b = document.createElement("button");
     b.textContent = name;
+    b.className = "side-link";
     b.onclick = () => show(name);
     $("tabs").append(b);
   }
@@ -136,7 +166,7 @@
   $("verify").onclick = async () => {
     token = (await api("/login/verify", "POST", { email: $("email").value, otp: $("otp").value })).token;
     $("login").hidden = true;
-    $("tabs").hidden = false;
+    $("app").hidden = false;
     show(current);
   };
 </script>
