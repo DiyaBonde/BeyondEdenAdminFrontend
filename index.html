@@ -100,7 +100,10 @@
     card(`${s.businessName} (${s.fullName})\n${s.email}\nStatus: ${s.status}, warnings: ${s.violations || 0}`,
       [["view details", async () => {
         const full = await api("/sellers/" + s._id);
-        card(Object.entries(full).map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : v)).join("\n"));
+        const { documents = [], ...info } = full;
+        card(Object.entries(info).map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : v)).join("\n") +
+          "\ndocuments: " + (documents.map((d) => d.certificateName).join(", ") || "none"),
+          [], documents.flatMap((d) => d.files.map((f) => f.url)));
         $("list").lastChild.scrollIntoView();
       }], ...["approve", "reject", "warn", "suspend"].map((a) => [a, decide("/sellers/" + s._id, { action: a })])]);
 
