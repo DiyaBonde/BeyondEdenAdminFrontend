@@ -98,7 +98,11 @@
   };
   const sellerCard = (s) =>
     card(`${s.businessName} (${s.fullName})\n${s.email}\nStatus: ${s.status}, warnings: ${s.violations || 0}`,
-      ["approve", "reject", "warn", "suspend"].map((a) => [a, decide("/sellers/" + s._id, { action: a })]));
+      [["view details", async () => {
+        const full = await api("/sellers/" + s._id);
+        card(Object.entries(full).map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : v)).join("\n"));
+        $("list").lastChild.scrollIntoView();
+      }], ...["approve", "reject", "warn", "suspend"].map((a) => [a, decide("/sellers/" + s._id, { action: a })])]);
 
   const views = {
     Overview: async () => {
@@ -130,6 +134,10 @@
       });
     },
     Sellers: async () => (await api("/sellers")).forEach(sellerCard),
+    Products: async () => (await api("/products")).forEach((p) =>
+      card(`${p.name}\n${p.status}, price ${p.price}`, [["Delete", async () => {
+        if (confirm("Delete " + p.name + "?")) { await api("/products/" + p._id, "DELETE"); show("Products"); }
+      }]])),
     Customers: async () => (await api("/customers")).forEach((c) =>
       card(`${c.name}\n${c.email}\n${c.blocked ? "Blocked" : "Active"}`,
         [[c.blocked ? "Unblock" : "Block", decide("/customers/" + c._id, { blocked: !c.blocked })]])),
