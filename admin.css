@@ -31,3 +31,5 @@ article { border: 1px solid #e8e0cf; border-radius: 16px; box-shadow: 0 8px 22px
 .tile { border: 1px solid #e8e0cf; border-radius: 16px; box-shadow: 0 8px 22px rgba(31,58,46,.07); }
 .bar button.side-link { border-radius: 10px; }
 @media (max-width: 860px) { #list { padding: 16px; } }
+.who { white-space: pre-line; font-size: .75rem; padding: 0 12px 8px; overflow-wrap: anywhere; }
+#list td { cursor: pointer; }

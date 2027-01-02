@@ -82,3 +82,47 @@ async function website() {
 }
 
 window.extraViews = { Complaints: complaints, Website: website };
+
+// Payments: simulated figures only
+async function payments() {
+  const data = await api("/finance");
+  $("list").textContent = "";
+  const filter = {};
+  const table = make("table");
+  const matches = () => data.rows.filter((r) =>
+    (!filter.status || r.status === filter.status) &&
+    (!filter.from || r.date.slice(0, 10) >= filter.from) && (!filter.to || r.date.slice(0, 10) <= filter.to) &&
+    (!filter.q || `${r.id} ${r.orders} ${r.customer} ${r.email} ${r.sellers}`.toLowerCase().includes(filter.q.toLowerCase())));
+  const draw = () => {
+    const head = make("tr", {}, ["Transaction", "Date", "Customer", "Seller", "Type", "Method", "Amount", "Status"].map((t) => make("th", { textContent: t })));
+    table.replaceChildren(head, ...matches().map((r) => make("tr",
+      { onclick: () => alert(Object.entries(r).map(([k, v]) => k + ": " + v).join("\n")) },
+      [r.id, new Date(r.date).toLocaleDateString(), r.customer, r.sellers, r.type, r.method, "₹" + r.amount, r.status]
+        .map((text) => make("td", { textContent: text })))));
+  };
+  const form = make("form", {}, [
+    make("input", { name: "q", placeholder: "Transaction, order, customer or seller" }),
+    select("status", [["", "All statuses"], ["success", "success"], ["pending", "pending"], ["failed", "failed"]]),
+    make("input", { name: "from", type: "date" }), make("input", { name: "to", type: "date" }),
+  ]);
+  form.oninput = () => { Object.assign(filter, Object.fromEntries(new FormData(form))); draw(); };
+  form.onsubmit = (e) => e.preventDefault();
+  const download = () => {
+    // Quote every cell and neutralise spreadsheet formulas
+    const cell = (v) => '"' + String(v).replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"';
+    const keys = ["id", "date", "customer", "email", "sellers", "type", "method", "amount", "status", "orders"];
+    const csv = [keys, ...matches().map((r) => keys.map((k) => r[k]))].map((row) => row.map(cell).join(",")).join("\n");
+    make("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "demo-transactions.csv" }).click();
+  };
+  const commission = async () => {
+    const value = prompt("Commission percent for new deliveries", data.commissionPercent);
+    if (value !== null) { await api("/commission", "PUT", { value }); payments(); }
+  };
+  $("list").append(
+    make("p", { textContent: "DEMO figures: no real money is collected or paid." }),
+    make("div", { className: "tiles" }, Object.entries(data.stats).map(([label, n]) => make("div", { className: "tile" }, [make("b", { textContent: n }), label]))),
+    make("p", {}, [make("button", { textContent: `Commission: ${data.commissionPercent}%`, onclick: commission }), make("button", { textContent: "Download CSV", onclick: download })]),
+    form, make("div", { className: "scroll" }, [table]));
+  draw();
+}
+window.extraViews.Payments = payments;

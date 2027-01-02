@@ -53,7 +53,7 @@
   <aside class="bar" id="bar">
     <p class="bar-logo">🌿 BeyondEden<small>Admin console</small></p>
     <nav id="tabs"></nav>
-    <div class="bar-end"><button id="out">Log out</button></div>
+    <div class="bar-end"><p class="who" id="who"></p><button id="out">Log out</button></div>
   </aside>
   <div class="portal-body">
     <header class="topbar"><button class="menu-btn" id="menu" aria-label="Menu">☰</button><h2 id="title"></h2></header>
@@ -76,7 +76,7 @@
       });
       const data = await res.json();
       $("msg").textContent = data.msg || "";
-      if (res.status === 401 && token) location.reload(); // session expired
+      if (res.status === 401 && token) { sessionStorage.removeItem("adminToken"); location.reload(); }
       if (!res.ok) throw new Error(data.msg);
       return data;
     } catch (err) {
@@ -189,13 +189,13 @@
     for (const b of $("tabs").children) b.classList.toggle("active", b.textContent === name);
     $("list").textContent = "";
     await views[name]();
-    if (!$("list").children.length && name !== "Complaints") card("Nothing here yet");
+    if (!$("list").children.length && !["Complaints", "Payments"].includes(name)) card("Nothing here yet");
   }
   // Sidebar menu, grouped, each entry with a small line icon
   const MENU = {
     Dashboard: { Overview: "M4 20V10M10 20V4M16 20v-7M22 20H2", Review: "M5 12l5 5 9-10" },
     Marketplace: { Sellers: "M4 10h16v10H4zM3 10l2-6h14l2 6", Products: "M3 7l9-4 9 4v10l-9 4-9-4z", Categories: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-      Orders: "M3 6h11v10H3zM14 9h4l3 4v3h-7" },
+      Orders: "M3 6h11v10H3zM14 9h4l3 4v3h-7", Payments: "M3 7h18v11H3zM3 11h18" },
     People: { Customers: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 4-6 8-6s8 2 8 6", Complaints: "M4 5h16v11H9l-5 4z" },
     Content: { Blogs: "M4 20l4-1L19 8l-3-3L5 16z", Website: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18", History: "M12 7v5l3 3M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" },
   };
@@ -212,14 +212,24 @@
   }
   $("menu").onclick = () => $("bar").classList.toggle("open");
   $("list").onclick = () => $("bar").classList.remove("open");
-  $("out").onclick = () => location.reload(); // the token lives only in memory
+  $("out").onclick = () => { sessionStorage.removeItem("adminToken"); location.reload(); };
 
-  $("send").onclick = () => api("/login", "POST", { email: $("email").value, password: $("password").value });
-  $("verify").onclick = async () => {
-    token = (await api("/login/verify", "POST", { email: $("email").value, otp: $("otp").value })).token;
+  // Open the console and show who is signed in
+  async function enter() {
     $("login").hidden = true;
     $("app").hidden = false;
     document.body.classList.add("in");
     show(current);
+    const me = await api("/me");
+    $("who").textContent = `${me.name}\n${me.email}\nAdministrator`;
+  }
+  token = sessionStorage.getItem("adminToken") || undefined;
+  if (token) enter();
+
+  $("send").onclick = () => api("/login", "POST", { email: $("email").value, password: $("password").value });
+  $("verify").onclick = async () => {
+    token = (await api("/login/verify", "POST", { email: $("email").value, otp: $("otp").value })).token;
+    sessionStorage.setItem("adminToken", token);
+    enter();
   };
 </script>
